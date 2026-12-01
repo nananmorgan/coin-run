@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coin Run Trombone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful practice game for a beginning band kid, calm enough to read mid-song
+   IDEA: a holiday concert stage turned side-scroller; coins are the notes on his part
+   PICTURE: the runner itself, on the home screen, in the shop, and in the game
+   COLOUR and TYPE: pine green stage, brass gold coins, warm red runner; Fredoka throughout
+   LAYOUT: one screen at a time (home, shop, game); everything stacks on a phone */
+:root{--bg:#0f3a2c;--panel:#164a39;--panel2:#1d5a45;--ink:#f6f1e4;--muted:#b9cdbf;--gold:#f2b632;--red:#e2533c;--ok:#7fe08a;--rare:#6fb6ff;--leg:#ffcf3f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.bar{padding:14px max(4vw,14px) 6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.bar h1,.bar h2{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:700;flex:1}
+.bank{display:inline-flex;align-items:center;gap:8px;background:#0a241b;border-radius:999px;padding:6px 14px 6px 8px;font-weight:700;font-size:18px;white-space:nowrap}
+.coin{display:inline-block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe08a,#f2b632 55%,#b9821b);box-shadow:inset 0 0 0 2px #ffe08a;flex:none}
+button{font:inherit;font-weight:600;font-size:17px;min-height:46px;padding:0 18px;border-radius:12px;border:0;cursor:pointer;background:#f6f1e4;color:#14261f;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.go{background:var(--gold);font-size:20px;padding:0 28px}
+button.ghost{background:#2b604d;color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* home */
+.home{min-height:calc(100vh - 20px);display:grid;place-items:center;padding:20px max(4vw,14px)}
+.hero{width:min(100%,560px);background:linear-gradient(180deg,#0b2e23,#145040);border-radius:24px;padding:28px 22px;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;gap:14px}
+.hero h1{font-size:clamp(38px,8vw,58px);line-height:1;margin:0}
+.hero p{margin:0;color:var(--muted)}
+.hero canvas{width:200px;height:170px}
+.hero .stack{display:flex;flex-direction:column;gap:10px;width:min(100%,300px)}
+.hero .stack button{width:100%}
+/* shop */
+.tabs{display:flex;gap:0;margin:6px max(4vw,14px) 0;border-radius:12px;overflow:hidden;width:fit-content;max-width:calc(100% - 28px)}
+.tabs button{border-radius:0;background:#2b604d;color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--gold);color:#14261f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px;padding:14px max(4vw,14px) 28px}
+.item{background:var(--panel);border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border:2px solid transparent}
+.item.on{border-color:var(--gold)}
+.item canvas{width:110px;height:96px}
+.item b{font-size:17px;line-height:1.2}
+.tag{font-size:13px;border-radius:999px;padding:1px 10px;background:#0a241b;color:var(--muted)}
+.tag.rare{color:var(--rare)}.tag.legendary{color:var(--leg)}
+.item button{width:100%;margin-top:auto}
+.pack{width:110px;height:120px;border-radius:14px;display:grid;place-items:center;font-size:58px;font-weight:700;color:#14261f;box-shadow:inset 0 -8px 0 rgba(0,0,0,.18)}
+.pack.basic{background:linear-gradient(160deg,#7fe08a,#2f9e5b)}
+.pack.deluxe{background:linear-gradient(160deg,#ffe08a,#e09a1c)}
+.odds{font-size:13px;color:var(--muted);margin:0}
+.note{font-size:14px;color:var(--muted);padding:0 max(4vw,14px);margin:6px 0 0}
+/* reveal */
+.modal{position:fixed;inset:0;background:rgba(5,20,15,.86);display:grid;place-items:center;padding:20px;z-index:10}
+.reveal{background:var(--panel);border-radius:22px;padding:24px;width:min(100%,340px);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.reveal canvas{width:180px;height:156px}
+.reveal h3{margin:0;font-size:28px;line-height:1.1}
+.reveal.rare{box-shadow:0 0 0 3px var(--rare),0 0 40px rgba(111,182,255,.4)}
+.reveal.legendary{box-shadow:0 0 0 3px var(--leg),0 0 50px rgba(255,207,63,.5)}
+.spin{animation:spin .9s ease-in-out}
+@keyframes spin{0%{transform:rotateY(0) scale(.6)}60%{transform:rotateY(540deg) scale(1.05)}100%{transform:rotateY(720deg) scale(1)}}
+/* game */
+.stage{position:relative;margin:8px max(4vw,14px);height:min(58vh,460px);border-radius:18px;overflow:hidden;background:#0b2e23;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:rgba(8,36,27,.84)}
+.overlay h2{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.1}
+.overlay p{margin:0;max-width:46ch;color:var(--muted)}
+.big{font-size:clamp(40px,8vw,64px);font-weight:700;color:var(--gold);line-height:1}
+.earned{color:var(--ok);font-weight:700;font-size:20px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:12px max(4vw,14px) 24px}
+.card{background:var(--panel);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+label{font-weight:600}
+select,input[type=file]{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:0;background:#f6f1e4;color:#14261f;width:100%}
+input[type=range]{width:100%;accent-color:var(--gold);height:32px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;border-radius:12px;overflow:hidden}
+.seg button{flex:1;border-radius:0;background:#2b604d;color:var(--ink);padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--gold);color:#14261f}
+.small{font-size:14px;color:var(--muted);margin:0}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section id="home" class="home">
+  <div class="hero">
+    <h1>Coin Run</h1>
+    <p>Play your trombone. Grab the coins. Spend them on new runners.</p>
+    <canvas id="homeCv" aria-label="Your runner"></canvas>
+    <span class="bank"><span class="coin"></span><span class="bankV">0</span></span>
+    <div class="stack">
+      <button class="go" id="goPlay">Play</button>
+      <button id="goShop">Shop</button>
+    </div>
+  </div>
+</section>
+
+<!-- SHOP -->
+<section id="shop" hidden>
+  <div class="bar">
+    <button class="ghost" id="shopBack">← Home</button>
+    <h2>Shop</h2>
+    <span class="bank"><span class="coin"></span><span class="bankV">0</span></span>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabSkins" aria-selected="true">Runners</button>
+    <button role="tab" id="tabPacks" aria-selected="false">Mystery packs</button>
+  </div>
+  <div id="skinGrid" class="grid"></div>
+  <div id="packArea" hidden>
+    <p class="note">Packs only give runners you don't have yet, when there are any left at that rarity. A repeat gives half the coins back. Rare and legendary runners only come from packs.</p>
+    <div id="packGrid" class="grid"></div>
+  </div>
+</section>
+
+<div class="modal" id="modal" hidden>
+  <div class="reveal" id="reveal">
+    <span class="tag" id="rvTag"></span>
+    <canvas id="rvCv"></canvas>
+    <h3 id="rvName"></h3>
+    <p class="small" id="rvMsg"></p>
+    <div class="row" style="justify-content:center">
+      <button class="go" id="rvEquip">Use it</button>
+      <button id="rvOk">Nice</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<section id="game" hidden>
+  <div class="bar">
+    <button class="ghost" id="gameBack">← Home</button>
+    <h2>Coin Run: Trombone</h2>
+    <span class="bank"><span class="coin"></span><span class="bankV">0</span></span>
+  </div>
+  <div class="stage">
+    <canvas id="cv"></canvas>
+    <div class="overlay" id="ov">
+      <h2 id="ovTitle">Ready when you are</h2>
+      <p id="ovText">Pick a song below, then press Start.</p>
+      <p id="micStatus" class="small" role="status">Microphone: not set up yet</p>
+      <div class="row" style="justify-content:center">
+        <button id="micBtn">Allow microphone</button>
+        <button class="go" id="start">Start</button>
+        <button id="hear">Hear it</button>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="card">
+      <label for="song">Song</label>
+      <select id="song"></select>
+      <label for="file">Or load his part (MusicXML)</label>
+      <input type="file" id="file" accept=".musicxml,.xml,.mxl">
+      <p class="small">Scan his trombone part with an app like PlayScore 2 or Halbestunde, export as MusicXML, then load it here.</p>
+    </div>
+    <div class="card">
+      <label for="tempo">Speed: <span id="tempoV"></span> beats per minute</label>
+      <input type="range" id="tempo" min="40" max="160" step="2">
+      <label>Mode</label>
+      <div class="seg" role="group" aria-label="Mode">
+        <button id="mWait" aria-pressed="true">Wait for me</button>
+        <button id="mKeep" aria-pressed="false">Keep the beat</button>
+      </div>
+      <p class="small">Keep the beat pays 1 coin per note. Wait for me pays 1 coin per 2 notes. A new high score adds a 10 coin bonus.</p>
+    </div>
+    <div class="card">
+      <label for="tol">Pitch wiggle room: ±<span id="tolV"></span> cents</label>
+      <input type="range" id="tol" min="15" max="80" step="5" value="40">
+      <label class="row" style="font-weight:400"><input type="checkbox" id="anyOct" style="width:22px;height:22px"> Any octave counts (handy for testing by singing)</label>
+      <p class="small">Numbers on coins are slide positions. Mic access needs the page served over https.</p>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const NAMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+// I map concert-pitch MIDI numbers to the usual beginner slide position.
+const SLIDE = {40:7,41:6,42:5,43:4,44:3,45:2,46:1,47:7,48:6,49:5,50:4,51:3,52:2,53:1,54:5,55:4,56:3,57:2,58:1,59:4,60:3,61:2,62:1,63:3,64:2,65:1,66:3,67:2,68:3,69:2,70:1,71:4,72:3};
+
+// I wrote these short public-domain melodies by hand in concert B-flat so he has something to try before scanning.
+const DEMOS = {
+  joy:{title:'Joy to the World (opening, public domain)',bpm:88,bar:2,seq:[[58,1],[57,.75],[55,.25],[53,1.5],[51,.5],[50,1],[48,1],[46,1.5],[53,.5],[55,1.5],[55,.5],[57,1.5],[57,.5],[58,3]]},
+  deck:{title:'Deck the Halls (opening, public domain)',bpm:96,bar:4,seq:[]},
+  scale:{title:'Concert B♭ scale warm-up',bpm:72,bar:4,seq:[46,48,50,51,53,55,57,58,58,57,55,53,51,50,48].map(m=>[m,1]).concat([[46,2]])}
+};
+const deckLine=[[53,1.5],[51,.5],[50,1],[48,1],[46,1],[48,1],[50,1],[46,1],[48,.5],[50,.5],[51,.5],[48,.5],[50,1.5],[48,.5],[46,1],[45,1],[46,2]];
+DEMOS.deck.seq = deckLine.concat(deckLine);
+
+// I keep every runner in one list. Shop runners have a price; pack runners only come from mystery packs.
+const SKINS = [
+  {id:'classic',  name:'Classic Red',     type:'ball',      color:'#e2533c', price:0,   rarity:'common'},
+  {id:'brass',    name:'Polished Brass',  type:'ball',      color:'#e0a526', price:30,  rarity:'common'},
+  {id:'ocean',    name:'Ocean Blue',      type:'ball',      color:'#3d8fe0', price:30,  rarity:'common'},
+  {id:'eighth',   name:'Eighth Note',     type:'glyph',     glyph:'♪', color:'#f6f1e4', price:60,  rarity:'common'},
+  {id:'quarter',  name:'Quarter Note',    type:'glyph',     glyph:'♩', color:'#7fe08a', price:60,  rarity:'common'},
+  {id:'beamed',   name:'Beamed Notes',    type:'glyph',     glyph:'♫', color:'#f2b632', price:80,  rarity:'common'},
+  {id:'sharp',    name:'Sharp',           type:'glyph',     glyph:'♯', color:'#ff8a65', price:80,  rarity:'common'},
+  {id:'flat',     name:'Flat',            type:'glyph',     glyph:'♭', color:'#9ad0ff', price:80,  rarity:'common'},
+  {id:'snowman',  name:'Snowman',         type:'snowman',   color:'#ffffff', price:100, rarity:'common'},
+  {id:'metronome',name:'Metronome',       type:'metronome', color:'#b5652e', price:120, rarity:'common'},
+  {id:'bassclef', name:'Bass Clef',       type:'clef',      color:'#f6f1e4', price:150, rarity:'common'},
+  {id:'ghost',    name:'Ghost Note',      type:'glyph',     glyph:'♩', color:'#ffffff', fx:'ghost',   rarity:'rare', pack:true},
+  {id:'rainbow',  name:'Rainbow Beat',    type:'glyph',     glyph:'♫', color:'#ffffff', fx:'rainbow', rarity:'rare', pack:true},
+  {id:'disco',    name:'Disco Ball',      type:'ball',      color:'#c9d3dc', fx:'disco',   rarity:'rare', pack:true},
+  {id:'goldclef', name:'Golden Bass Clef',type:'clef',      color:'#ffd34d', fx:'glow',    rarity:'legendary', pack:true},
+  {id:'galaxy',   name:'Galaxy Runner',   type:'ball',      color:'#1b1f4a', fx:'stars',   rarity:'legendary', pack:true}
+];
+const PACKS = [
+  {id:'basic', name:'Music Box',     price:50,  odds:{common:70,rare:25,legendary:5}},
+  {id:'deluxe',name:'Golden Encore', price:120, odds:{common:25,rare:60,legendary:15}}
+];
+const skinById = id => SKINS.find(s=>s.id===id)||SKINS[0];
+
+const SAVE_KEY='coinrun-trombone:v1';
+/**
+ * Loads saved progress from this browser, falling back to a fresh save.
+ * @returns {{bank:number, owned:string[], equipped:string, best:Object<string,number>}} Save data.
+ */
+function loadSave(){
+  const fresh={bank:0,owned:['classic'],equipped:'classic',best:{}};
+  try{ return Object.assign(fresh, JSON.parse(localStorage.getItem(SAVE_KEY))||{}); }catch(e){ return fresh; }
+}
+const save=loadSave();
+/** Writes progress to this browser. I ignore failures, since private browsing can block storage. */
+function persist(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(save)); }catch(e){} }
+/** Refreshes every coin balance shown on the page. */
+function renderBank(){ document.querySelectorAll('.bankV').forEach(e=>e.textContent=save.bank); }
+
+const S = {song:null,mode:'wait',playing:false,beat:0,bpm:88,coins:[],ctx:null,an:null,buf:null,midi:null,cents:0,runY:0,parts:[],frame:0,last:0,synth:[],screen:'home'};
+
+/**
+ * Prepares a canvas for sharp drawing at its CSS size.
+ * @param {HTMLCanvasElement} c Canvas to size.
+ * @returns {{ctx:CanvasRenderingContext2D,w:number,h:number}} Context and CSS size.
+ */
+function prep(c){
+  const r=c.getBoundingClientRect(), dpr=devicePixelRatio||1, w=r.width||c.clientWidth||110, h=r.height||c.clientHeight||96;
+  if(c.width!==Math.round(w*dpr)){ c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); }
+  const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  return {ctx,w,h};
+}
+
+/**
+ * Draws a runner skin centred on (x, y).
+ * @param {CanvasRenderingContext2D} g Drawing context.
+ * @param {number} x Centre x.
+ * @param {number} y Centre y.
+ * @param {number} s Scale (1 is game size).
+ * @param {object} skin Skin from SKINS.
+ * @param {boolean} moving True to animate the legs.
+ */
+function drawRunner(g,x,y,s,skin,moving){
+  const t=performance.now();
+  g.save(); g.translate(x,y); g.scale(s,s);
+  if(skin.fx==='ghost') g.globalAlpha=.55;
+  if(skin.fx==='glow'){ g.shadowColor='#ffd34d'; g.shadowBlur=18; }
+  const col = skin.fx==='rainbow' ? `hsl(${(t/8)%360},85%,62%)` : skin.color;
+  const step=moving?Math.sin(t/80)*8:0;
+  g.strokeStyle='#f6f1e4'; g.lineWidth=4; g.lineCap='round';
+  g.beginPath(); g.moveTo(-5,14); g.lineTo(-5-step,26); g.moveTo(5,14); g.lineTo(5+step,26); g.stroke();
+  if(skin.type==='ball'){
+    g.beginPath(); g.arc(0,0,16,0,7); g.fillStyle=col; g.fill();
+    if(skin.fx==='disco'){ g.save(); g.clip(); for(let i=-16;i<16;i+=6) for(let j=-16;j<16;j+=6){ g.fillStyle=`hsl(${(i*7+j*11+t/6)%360},70%,${70+((i+j)%3)*8}%)`; g.fillRect(i,j,5,5);} g.restore(); }
+    if(skin.fx==='stars'){ g.fillStyle='#fff'; for(let k=0;k<9;k++){ const a=k*2.4+t/1500, r=4+(k*5)%11; g.globalAlpha=.5+.5*Math.sin(t/300+k); g.fillRect(Math.cos(a)*r,Math.sin(a)*r,2,2);} g.globalAlpha=1; g.strokeStyle='#8f7bff'; g.lineWidth=2; g.beginPath(); g.arc(0,0,16,0,7); g.stroke(); }
+    g.fillStyle='#fff'; g.beginPath(); g.arc(6,-4,4,0,7); g.fill(); g.fillStyle='#111'; g.beginPath(); g.arc(7,-4,2,0,7); g.fill();
+  } else if(skin.type==='glyph'){
+    g.font='700 46px "Segoe UI Symbol","Apple Symbols",serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.lineWidth=4; g.strokeStyle='#0a241b'; g.strokeText(skin.glyph,0,-4); g.fillStyle=col; g.fillText(skin.glyph,0,-4);
+  } else if(skin.type==='clef'){
+    // I draw the bass clef by hand so it looks the same on every device.
+    g.strokeStyle='#0a241b'; g.lineWidth=9; g.beginPath(); g.moveTo(-8,-4); g.bezierCurveTo(-8,-20,15,-20,12,-2); g.bezierCurveTo(10,10,-2,16,-12,20); g.stroke();
+    g.strokeStyle=col; g.lineWidth=5; g.stroke();
+    g.fillStyle=col; g.beginPath(); g.arc(-8,-4,6,0,7); g.fill(); g.beginPath(); g.arc(19,-9,3,0,7); g.arc(19,3,3,0,7); g.fill();
+  } else if(skin.type==='snowman'){
+    g.fillStyle='#fff'; g.beginPath(); g.arc(0,6,12,0,7); g.fill(); g.beginPath(); g.arc(0,-12,9,0,7); g.fill();
+    g.fillStyle='#14261f'; g.fillRect(-8,-24,16,4); g.fillRect(-5,-34,10,11); g.fillStyle='#e2533c'; g.fillRect(-5,-26,10,2);
+    g.fillStyle='#111'; g.beginPath(); g.arc(3,-14,1.8,0,7); g.fill(); g.fillStyle='#f28c28'; g.beginPath(); g.moveTo(5,-11); g.lineTo(13,-10); g.lineTo(5,-9); g.fill();
+  } else if(skin.type==='metronome'){
+    g.fillStyle=col; g.beginPath(); g.moveTo(-9,-22); g.lineTo(9,-22); g.lineTo(15,14); g.lineTo(-15,14); g.closePath(); g.fill();
+    g.fillStyle='#f6f1e4'; g.beginPath(); g.moveTo(-5,-16); g.lineTo(5,-16); g.lineTo(9,8); g.lineTo(-9,8); g.closePath(); g.fill();
+    const sw=moving?Math.sin(t/220)*.5:.25; g.save(); g.translate(0,8); g.rotate(sw); g.strokeStyle='#14261f'; g.lineWidth=2.5; g.beginPath(); g.moveTo(0,0); g.lineTo(0,-24); g.stroke(); g.fillStyle='#f2b632'; g.fillRect(-3,-18,6,5); g.restore();
+  }
+  g.shadowBlur=0;
+  // I give every runner the same little trombone bell, since it is a trombone game.
+  g.strokeStyle='#f2b632'; g.lineWidth=3; g.beginPath(); g.moveTo(14,6); g.lineTo(30,6); g.stroke();
+  g.beginPath(); g.moveTo(30,-1); g.lineTo(38,-5); g.lineTo(38,17); g.lineTo(30,13); g.closePath(); g.fillStyle='#f2b632'; g.fill();
+  g.restore();
+}
+
+/**
+ * Draws a skin preview into a small canvas, as a dark silhouette when it is still locked.
+ * @param {HTMLCanvasElement} c Target canvas.
+ * @param {object} skin Skin to show.
+ * @param {boolean} locked True to hide its look.
+ */
+function preview(c,skin,locked){
+  const {ctx,w,h}=prep(c);
+  drawRunner(ctx,w/2-8,h/2-4,Math.min(w,h)/80,skin,false);
+  if(locked){ ctx.globalCompositeOperation='source-atop'; ctx.fillStyle='#08201a'; ctx.fillRect(0,0,w,h); ctx.globalCompositeOperation='source-over'; ctx.fillStyle='#b9cdbf'; ctx.font='700 26px Fredoka,sans-serif'; ctx.textAlign='center'; ctx.fillText('?',w/2-8,h/2+6); }
+}
+
+/**
+ * Switches which screen is visible.
+ * @param {'home'|'shop'|'game'} name Screen to show.
+ */
+function show(name){
+  S.screen=name; for(const id of ['home','shop','game']) $(id).hidden = id!==name;
+  if(name!=='game'){ S.playing=false; stopSynth(); }
+  if(name==='shop') renderShop();
+  renderBank(); window.scrollTo(0,0);
+}
+
+/** Builds the runner and pack cards in the shop. */
+function renderShop(){
+  const grid=$('skinGrid'); grid.innerHTML='';
+  for(const sk of SKINS){
+    const owned=save.owned.includes(sk.id), on=save.equipped===sk.id;
+    const el=document.createElement('div'); el.className='item'+(on?' on':'');
+    const c=document.createElement('canvas'); el.append(c);
+    const b=document.createElement('b'); b.textContent=(sk.pack&&!owned)?'Mystery runner':sk.name; el.append(b);
+    const tag=document.createElement('span'); tag.className='tag '+sk.rarity; tag.textContent=sk.rarity[0].toUpperCase()+sk.rarity.slice(1); el.append(tag);
+    const btn=document.createElement('button');
+    if(on){ btn.textContent='Using'; btn.disabled=true; }
+    else if(owned){ btn.textContent='Use'; btn.onclick=()=>{ save.equipped=sk.id; persist(); renderShop(); }; }
+    else if(sk.pack){ btn.textContent='Packs only'; btn.className='ghost'; btn.onclick=()=>tab('packs'); }
+    else { btn.innerHTML='<span class="coin"></span>'+sk.price; btn.className='go'; btn.disabled=save.bank<sk.price;
+      if(save.bank<sk.price) btn.title='Need '+(sk.price-save.bank)+' more';
+      btn.onclick=()=>{ if(save.bank<sk.price) return; save.bank-=sk.price; save.owned.push(sk.id); save.equipped=sk.id; persist(); renderBank(); renderShop(); }; }
+    el.append(btn); grid.append(el);
+    requestAnimationFrame(()=>preview(c,sk,sk.pack&&!owned));
+  }
+  const pg=$('packGrid'); pg.innerHTML='';
+  for(const p of PACKS){
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`<div class="pack ${p.id}">?</div><b></b><p class="odds">Common ${p.odds.common}% · Rare ${p.odds.rare}% · Legendary ${p.odds.legendary}%</p>`;
+    el.querySelector('b').textContent=p.name;
+    const btn=document.createElement('button'); btn.className='go'; btn.innerHTML='Open <span class="coin"></span>'+p.price; btn.style.whiteSpace='nowrap';
+    btn.disabled=save.bank<p.price; btn.onclick=()=>openPack(p); el.append(btn); pg.append(el);
+  }
+}
+
+/**
+ * Switches the shop tab.
+ * @param {'skins'|'packs'} which Tab to show.
+ */
+function tab(which){
+  $('tabSkins').setAttribute('aria-selected',which==='skins'); $('tabPacks').setAttribute('aria-selected',which==='packs');
+  $('skinGrid').hidden=which!=='skins'; $('packArea').hidden=which!=='packs';
+}
+
+/**
+ * Picks a rarity using the pack's odds.
+ * @param {{common:number,rare:number,legendary:number}} odds Percent chances.
+ * @returns {string} The rolled rarity.
+ */
+function rollRarity(odds){
+  let r=Math.random()*100;
+  for(const k of ['legendary','rare','common']){ if(r<odds[k]) return k; r-=odds[k]; }
+  return 'common';
+}
+
+/**
+ * Spends coins on a pack, picks a runner, and shows the reveal.
+ * @param {object} pack Pack from PACKS.
+ */
+function openPack(pack){
+  if(save.bank<pack.price) return;
+  save.bank-=pack.price;
+  const rar=rollRarity(pack.odds);
+  // I count shop runners as the common pool, leaving out the free starter.
+  const pool=SKINS.filter(s=>s.rarity===rar && s.id!=='classic');
+  const fresh=pool.filter(s=>!save.owned.includes(s.id));
+  const sk=(fresh.length?fresh:pool)[Math.floor(Math.random()*(fresh.length?fresh:pool).length)];
+  const dupe=save.owned.includes(sk.id); let msg;
+  if(dupe){ const back=Math.floor(pack.price/2); save.bank+=back; msg=`You already have this one, so ${back} coins came back.`; }
+  else { save.owned.push(sk.id); msg='New runner unlocked!'; }
+  persist(); renderBank();
+  const rv=$('reveal'); rv.className='reveal '+sk.rarity;
+  $('rvTag').className='tag '+sk.rarity; $('rvTag').textContent=sk.rarity[0].toUpperCase()+sk.rarity.slice(1);
+  $('rvName').textContent=sk.name; $('rvMsg').textContent=msg;
+  $('rvEquip').hidden=save.equipped===sk.id;
+  $('rvEquip').onclick=()=>{ save.equipped=sk.id; persist(); closeReveal(); };
+  $('modal').hidden=false; rv.classList.remove('spin'); void rv.offsetWidth; rv.classList.add('spin');
+  S.reveal=sk;
+}
+/** Closes the pack reveal and refreshes the shop. */
+function closeReveal(){ $('modal').hidden=true; S.reveal=null; renderShop(); }
+
+/**
+ * Builds a playable song object from a list of [midi, beats] pairs.
+ * @param {string} title Display name.
+ * @param {number} bpm Starting tempo.
+ * @param {number} bar Quarter-note beats per measure.
+ * @param {Array} seq Pairs of [midi or null for a rest, duration in beats].
+ * @returns {object} Song with notes that carry beat, dur, midi, and measure.
+ */
+function fromSeq(title,bpm,bar,seq){
+  let b=0; const notes=[];
+  for(const [m,d] of seq){ if(m!=null) notes.push({beat:b,dur:d,midi:m,measure:Math.floor(b/bar)+1}); b+=d; }
+  return {title,bpm,bar,notes,end:b};
+}
+
+/**
+ * Parses MusicXML text into a song, using the first part and voice 1.
+ * I merge tied notes, skip chords and grace notes, and apply any transposition.
+ * @param {string} xml Raw MusicXML document.
+ * @param {string} name Fallback title from the file name.
+ * @returns {object} Song object like fromSeq returns.
+ */
+function parseMusicXML(xml,name){
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const part=doc.querySelector('part'); if(!part) throw new Error('No part found in this file.');
+  const title=(doc.querySelector('work-title,movement-title')?.textContent||name).trim();
+  let div=1,pos=0,bar=4,bpm=0,trans=0; const notes=[];
+  for(const meas of part.querySelectorAll(':scope > measure')){
+    const mStart=pos; let maxPos=pos; const mNum=parseInt(meas.getAttribute('number'))||notes.length+1;
+    for(const el of meas.children){
+      const t=el.tagName;
+      if(t==='attributes'){
+        const d=el.querySelector('divisions'); if(d) div=+d.textContent||1;
+        const ts=el.querySelector('time'); if(ts){const bt=+ts.querySelector('beats')?.textContent||4, ty=+ts.querySelector('beat-type')?.textContent||4; bar=bt*4/ty;}
+        const tr=el.querySelector('transpose chromatic'); if(tr){ trans=+tr.textContent||0; const oc=el.querySelector('transpose octave-change'); if(oc) trans+=12*(+oc.textContent||0); }
+      } else if(t==='sound' || t==='direction'){
+        const s=t==='sound'?el:el.querySelector('sound'); if(s&&s.getAttribute('tempo')&&!bpm) bpm=+s.getAttribute('tempo');
+      } else if(t==='backup'){ pos-=(+el.querySelector('duration').textContent)/div; }
+      else if(t==='forward'){ pos+=(+el.querySelector('duration').textContent)/div; maxPos=Math.max(maxPos,pos); }
+      else if(t==='note'){
+        if(el.querySelector('grace')) continue;
+        const dur=(+el.querySelector('duration')?.textContent||0)/div;
+        if(el.querySelector('chord')) continue;
+        const voice=el.querySelector('voice')?.textContent||'1';
+        if(voice==='1' && !el.querySelector('rest')){
+          const p=el.querySelector('pitch');
+          if(p){
+            const step='C D EF G A B'.indexOf(p.querySelector('step').textContent);
+            const midi=12*(+p.querySelector('octave').textContent+1)+step+(+p.querySelector('alter')?.textContent||0)+trans;
+            const ties=[...el.querySelectorAll('tie')].map(x=>x.getAttribute('type'));
+            const prev=notes[notes.length-1];
+            if(ties.includes('stop') && prev && prev.midi===midi) prev.dur+=dur;
+            else notes.push({beat:pos,dur,midi:Math.round(midi),measure:mNum});
+          }
+        }
+        pos+=dur; maxPos=Math.max(maxPos,pos);
+      }
+    }
+    pos=Math.max(maxPos,mStart);
+  }
+  if(!notes.length) throw new Error('I could not find any notes in the first part.');
+  return {title,bpm:Math.round(bpm)||96,bar,notes,end:pos};
+}
+
+/**
+ * Loads a song into the game and resets the coins and controls.
+ * @param {object} song Song object.
+ */
+function loadSong(song){
+  S.song=song; S.bpm=song.bpm; $('tempo').value=song.bpm; $('tempoV').textContent=song.bpm;
+  const ms=song.notes.map(n=>n.midi); S.lo=Math.min(...ms)-1; S.hi=Math.max(...ms)+1;
+  if(S.hi-S.lo<8){const c=(S.hi+S.lo)/2; S.lo=c-4; S.hi=c+4;}
+  resetCoins(); showOverlay('Ready: '+song.title,'Press Start when the trombone is out and warmed up.');
+}
+
+/** Resets every coin to pending and the play head to the count-in. */
+function resetCoins(){
+  S.coins=S.song.notes.map(n=>({...n,state:'pending',hits:0}));
+  S.beat=-S.song.bar; S.parts=[];
+}
+
+/** @returns {string} The high score key for the current song and mode. */
+const bestKey=()=>S.song.title+'|'+S.mode;
+/** @returns {number} Best coin count for the current song and mode. */
+const bestNow=()=>save.best[bestKey()]||0;
+
+/**
+ * Shows the overlay with a title and message.
+ * @param {string} title Heading text.
+ * @param {string} text Body text (plain text only).
+ * @param {string} [extra] Optional trusted HTML I build myself for results.
+ */
+function showOverlay(title,text,extra){
+  $('ovTitle').textContent=title; $('ovText').textContent=text;
+  $('ov').querySelectorAll('.res').forEach(e=>e.remove());
+  if(extra){const d=document.createElement('div'); d.className='res'; d.innerHTML=extra; $('ovTitle').after(d);}
+  $('ov').hidden=false;
+}
+
+/**
+ * Updates the microphone status line under the overlay title.
+ * @param {string} text Plain-text status message.
+ * @param {boolean} [ok] True to show it in green.
+ */
+function setMicStatus(text,ok){
+  const el=$('micStatus'); el.textContent='Microphone: '+text; el.style.color=ok?'var(--ok)':'';
+  $('micBtn').hidden=!!ok;
+}
+
+/**
+ * Asks the browser for microphone access and connects it to the pitch analyser.
+ * Safe to call more than once: once the mic is connected I return right away.
+ * @returns {Promise<boolean>} True when the mic is ready, false when access failed.
+ */
+async function requestMic(){
+  if(S.an){ setMicStatus('ready',true); return true; }
+  // I check for https first, because browsers hide getUserMedia on insecure pages.
+  if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia){
+    setMicStatus('this page needs to be opened over https (for example GitHub Pages) or from localhost.');
+    return false;
+  }
+  // I skip the prompt entirely if the browser says access was already denied.
+  try{
+    const perm=await navigator.permissions?.query({name:'microphone'});
+    if(perm?.state==='denied'){ setMicStatus('blocked. Allow it in the browser\'s site settings, then reload.'); return false; }
+  }catch(e){ /* I ignore this: Safari does not support querying the microphone permission. */ }
+  // I note when the page is running inside another app's preview frame, because those frames usually block the mic.
+  let framed=false; try{ framed=window.self!==window.top; }catch(e){ framed=true; }
+  setMicStatus('waiting for you to tap Allow…');
+  const asked=performance.now();
+  try{
+    if(!S.ctx) S.ctx=new (window.AudioContext||window.webkitAudioContext)();
+    await S.ctx.resume();
+    // I turn off the browser's voice processing so it does not squash trombone tone.
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const src=S.ctx.createMediaStreamSource(stream);
+    S.an=S.ctx.createAnalyser(); S.an.fftSize=2048; src.connect(S.an);
+    S.buf=new Float32Array(S.an.fftSize);
+    setMicStatus('ready',true);
+    return true;
+  }catch(e){
+    // I treat a refusal faster than half a second as automatic: no person can see and tap a prompt that quickly.
+    const instant=performance.now()-asked<500;
+    const declined = framed
+      ? 'this preview blocks the mic. Open the page directly in Safari or Chrome.'
+      : instant
+        ? 'your browser or device blocked it before asking. Turn on mic access for this browser in your device settings, and check this site\'s settings in the browser.'
+        : 'access was declined. Tap Allow microphone and choose Allow.';
+    const why={
+      NotAllowedError:declined,
+      NotFoundError:'no microphone was found on this device.',
+      NotReadableError:'another app is using the microphone. Close it and try again.',
+      SecurityError:'the browser blocked access on this page.'
+    }[e.name]||('could not start ('+e.message+').');
+    setMicStatus(why);
+    return false;
+  }
+}
+
+/**
+ * Estimates the pitch of a mono buffer with the YIN method.
+ * @param {Float32Array} x Time-domain samples.
+ * @param {number} sr Sample rate in Hz.
+ * @returns {number} Frequency in Hz, or -1 when there is no clear pitch.
+ */
+function yin(x,sr){
+  let rms=0; for(let i=0;i<x.length;i++) rms+=x[i]*x[i];
+  if(Math.sqrt(rms/x.length)<0.01) return -1;
+  const W=x.length>>1, minT=Math.floor(sr/900), maxT=Math.min(W-1,Math.floor(sr/70));
+  const d=new Float32Array(maxT+1); let run=0;
+  for(let t=1;t<=maxT;t++){
+    let s=0; for(let i=0;i<W;i++){const v=x[i]-x[i+t]; s+=v*v;}
+    run+=s; d[t]=run? s*t/run : 1;
+  }
+  for(let t=minT;t<maxT;t++){
+    if(d[t]<0.15){
+      while(t+1<maxT && d[t+1]<d[t]) t++;
+      const a=d[t-1],b=d[t],c=d[t+1], den=a-2*b+c;
+      const tt=den? t+(a-c)/(2*den) : t;
+      return sr/tt;
+    }
+  }
+  return -1;
+}
+
+/** Reads the mic and updates the detected MIDI pitch and cents offset. */
+function listen(){
+  if(!S.an) return;
+  S.an.getFloatTimeDomainData(S.buf);
+  const f=yin(S.buf,S.ctx.sampleRate);
+  if(f<0){S.midi=null; return;}
+  const m=69+12*Math.log2(f/440);
+  S.midi=m; S.cents=Math.round((m-Math.round(m))*100);
+}
+
+/**
+ * Checks whether the detected pitch matches a target note.
+ * @param {number} target Target MIDI note.
+ * @returns {boolean} True when within the wiggle room.
+ */
+function matches(target){
+  if(S.midi==null) return false;
+  let diff=(S.midi-target)*100; const tol=+$('tol').value;
+  if($('anyOct').checked){ diff=((diff%1200)+1200)%1200; if(diff>600) diff-=1200; }
+  return Math.abs(diff)<=tol;
+}
+
+/**
+ * Plays a click for the count-in.
+ * @param {number} when AudioContext time to play.
+ * @param {boolean} strong Accent the downbeat.
+ */
+function click(when,strong){
+  const o=S.ctx.createOscillator(), g=S.ctx.createGain();
+  o.frequency.value=strong?1500:1000; g.gain.setValueAtTime(.25,when); g.gain.exponentialRampToValueAtTime(.001,when+.06);
+  o.connect(g).connect(S.ctx.destination); o.start(when); o.stop(when+.07);
+}
+
+/** Starts a run: opens the mic, schedules the count-in, and starts the clock. */
+async function start(){
+  stopSynth();
+  if(!(await requestMic())){ $('ov').hidden=false; return; }
+  resetCoins(); S.startBest=bestNow(); $('ov').hidden=true;
+  const spb=60/S.bpm, t0=S.ctx.currentTime+.1;
+  for(let i=0;i<S.song.bar;i++) click(t0+i*spb,i===0);
+  S.playing=true; S.last=performance.now();
+}
+
+/** Stops any reference playback. */
+function stopSynth(){ S.synth.forEach(o=>{try{o.stop()}catch(e){}}); S.synth=[]; }
+
+/** Plays the melody with a soft brassy synth so he can hear how it goes. */
+async function hear(){
+  if(!S.ctx) S.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  await S.ctx.resume(); stopSynth();
+  const spb=60/S.bpm, t0=S.ctx.currentTime+.15;
+  const lp=S.ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400; lp.connect(S.ctx.destination);
+  for(const n of S.song.notes){
+    const o=S.ctx.createOscillator(), g=S.ctx.createGain(), a=t0+n.beat*spb, z=a+n.dur*spb*.92;
+    o.type='sawtooth'; o.frequency.value=440*2**((n.midi-69)/12);
+    g.gain.setValueAtTime(0,a); g.gain.linearRampToValueAtTime(.18,a+.04); g.gain.setValueAtTime(.18,z-.05); g.gain.linearRampToValueAtTime(0,z);
+    o.connect(g).connect(lp); o.start(a); o.stop(z+.02); S.synth.push(o);
+  }
+}
+
+/**
+ * Advances the clock, grades coins, and ends the run when the song is done.
+ * @param {number} dt Seconds since the last frame.
+ */
+function update(dt){
+  if(!S.playing) return;
+  const bps=S.bpm/60, early=.15*bps;
+  const next=S.coins.find(c=>c.state==='pending');
+  let adv=dt*bps;
+  if(S.mode==='wait' && next && S.beat+adv>next.beat){ adv=Math.max(0,next.beat-S.beat); }
+  S.beat+=adv;
+  for(const c of S.coins){
+    if(c.state!=='pending') continue;
+    const late=Math.max(.35*bps,Math.min(c.dur*.8,.7*bps));
+    if(S.beat<c.beat-early) break;
+    if(matches(c.midi)){ if(++c.hits>=3){ c.state='hit'; S.parts.push({midi:c.midi,life:1}); } }
+    else if(S.mode==='keep' && S.beat>c.beat+late) c.state='miss';
+    if(S.mode==='wait') break;
+  }
+  if(S.beat>S.song.end+1 || (S.mode==='wait' && !next && S.beat>S.song.end-1)) finish();
+}
+
+/** Ends the run, pays coins into the bank, updates the high score, and shows results. */
+function finish(){
+  S.playing=false;
+  const hit=S.coins.filter(c=>c.state==='hit').length, tot=S.coins.length, pct=Math.round(100*hit/tot);
+  const prev=bestNow(), isBest=hit>prev;
+  if(isBest) save.best[bestKey()]=hit;
+  const earned=(S.mode==='keep'?hit:Math.floor(hit/2))+(isBest?10:0);
+  save.bank+=earned; persist(); renderBank();
+  const missed=[...new Set(S.coins.filter(c=>c.state!=='hit').map(c=>c.measure))];
+  const msg = S.mode==='wait' ? 'Every coin collected. Try Keep the beat for full pay.' : (missed.length? 'Practice these measures: '+missed.slice(0,12).join(', ') : 'Clean run. Turn up the speed.');
+  showOverlay(isBest?'New high score!':(pct>=90?'Great run!':'Run complete'), msg,
+    `<div class="big">${hit} / ${tot}</div><p>Best: ${Math.max(hit,prev)} / ${tot}</p><p class="earned">+${earned} coins${isBest?' (includes 10 coin high score bonus)':''}</p>`);
+  $('start').textContent='Play again';
+}
+
+const cv=$('cv'), g=cv.getContext('2d'); let W=0,H=0;
+/** Resizes the game canvas for sharp drawing on high-density screens. */
+function fit(){ const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1; W=r.width; H=r.height; cv.width=W*dpr; cv.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0); }
+const ro=new ResizeObserver(fit); ro.observe(cv);
+
+/**
+ * Converts a MIDI value to a y position on the stage.
+ * @param {number} m MIDI note (can be fractional).
+ * @returns {number} Pixel y.
+ */
+function yOf(m){ const top=58, bot=H-70; return bot-(m-S.lo)/(S.hi-S.lo)*(bot-top); }
+
+/**
+ * Folds the detected pitch into the song's range when any octave counts.
+ * @returns {number|null} MIDI value to show the runner at.
+ */
+function shownPitch(){
+  if(S.midi==null) return null; let m=S.midi;
+  if($('anyOct').checked){ const ref=(S.coins.find(c=>c.state==='pending')||{midi:(S.lo+S.hi)/2}).midi; while(m-ref>6) m-=12; while(ref-m>6) m+=12; }
+  return Math.max(S.lo-.5,Math.min(S.hi+.5,m));
+}
+
+/**
+ * Draws a rounded pill with text and returns where it ends.
+ * @param {number} x Left edge.
+ * @param {number} y Top edge.
+ * @param {string} text Label.
+ * @param {string} color Text colour.
+ * @param {boolean} [coin] True to put a coin icon first.
+ * @returns {number} Right edge x.
+ */
+function pill(x,y,text,color,coin){
+  g.font='600 16px Fredoka,sans-serif'; g.textAlign='left'; g.textBaseline='middle';
+  const pad=coin?34:12, w=g.measureText(text).width+pad+12, h=30, r=15;
+  g.fillStyle='rgba(5,24,18,.7)'; g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.fill();
+  if(coin){ g.fillStyle='#f2b632'; g.beginPath(); g.arc(x+17,y+15,9,0,7); g.fill(); g.strokeStyle='#ffe08a'; g.lineWidth=2; g.stroke(); }
+  g.fillStyle=color; g.fillText(text,x+pad,y+h/2+1); g.textBaseline='alphabetic';
+  return x+w;
+}
+
+/** Draws the stage, coins, runner, and the score readouts. */
+function draw(){
+  const ppb=Math.max(90,W*.15), rx=Math.min(140,W*.2), ground=H-34;
+  const sky=g.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#0b2e23'); sky.addColorStop(1,'#145040'); g.fillStyle=sky; g.fillRect(0,0,W,H);
+  if(!S.song) return;
+  g.strokeStyle='rgba(246,241,228,.07)'; g.lineWidth=1;
+  for(let m=Math.ceil(S.lo);m<=S.hi;m++){ const y=yOf(m); g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); }
+  g.fillStyle='#0a241b'; g.fillRect(0,ground,W,H-ground);
+  for(let b=Math.ceil(S.beat-3);b<S.beat+W/ppb;b++){ if(b>=0 && b%S.song.bar===0){ const x=rx+(b-S.beat)*ppb; g.fillStyle='rgba(246,241,228,.25)'; g.fillRect(x,ground,2,10); g.font='12px Fredoka,sans-serif'; g.textAlign='left'; g.fillText(b/S.song.bar+1,x+4,ground+22);} }
+  g.textAlign='center';
+  for(const c of S.coins){
+    const x=rx+(c.beat-S.beat)*ppb; if(x<-60||x>W+60) continue; const y=yOf(c.midi);
+    if(c.state==='hit') continue;
+    const col=c.state==='miss'?'rgba(200,200,200,.35)':'#f2b632';
+    g.fillStyle=c.state==='miss'?'rgba(200,200,200,.12)':'rgba(242,182,50,.22)'; g.fillRect(x,y-4,Math.max(0,c.dur*ppb-18),8);
+    g.beginPath(); g.arc(x,y,17,0,7); g.fillStyle=col; g.fill(); g.lineWidth=3; g.strokeStyle=c.state==='miss'?'#777':'#ffe08a'; g.stroke();
+    g.fillStyle='#3a2a05'; g.font='700 16px Fredoka,sans-serif'; g.fillText(SLIDE[c.midi]??'',x,y+6);
+    g.fillStyle='rgba(246,241,228,.8)'; g.font='12px Fredoka,sans-serif'; g.fillText(NAMES[c.midi%12],x,y+33);
+  }
+  const p=shownPitch(); const target=p==null?ground-20:yOf(p);
+  S.runY+=(target-S.runY)*.25;
+  const bob=S.playing?Math.sin(performance.now()/90)*3:0;
+  drawRunner(g,rx,S.runY+bob,1,skinById(save.equipped),S.playing);
+  for(const q of S.parts){ q.life-=.025; if(q.life<=0) continue; g.globalAlpha=q.life; g.fillStyle='#7fe08a'; g.font='700 18px Fredoka,sans-serif'; g.textAlign='center'; g.fillText('+1',rx,yOf(q.midi)-20-(1-q.life)*30); g.globalAlpha=1; }
+  S.parts=S.parts.filter(q=>q.life>0);
+  // I put the coin count and the high score side by side so he can see the target while he plays.
+  const hit=S.coins.filter(c=>c.state==='hit').length, tot=S.coins.length, best=S.playing?S.startBest:bestNow();
+  const end=pill(12,12,`${hit} / ${tot}`,'#f6f1e4',true);
+  if(S.playing && hit>best) pill(end+8,12,`New best! ${hit} / ${tot}`,'#7fe08a');
+  else pill(end+8,12,`Best ${best} / ${tot}`,'#f2b632');
+  if(S.playing){
+    const heard=S.midi==null?'Listening…':`Hearing ${NAMES[Math.round(S.midi)%12]}  ${S.cents>0?'+':''}${S.cents}¢`;
+    g.font='600 15px Fredoka,sans-serif'; g.textAlign='right'; g.fillStyle=S.midi==null?'#b9cdbf':(Math.abs(S.cents)<=+$('tol').value?'#7fe08a':'#ffc9bd');
+    g.fillText(heard,W-14,62);
+  }
+  if(S.playing && S.beat<0){ g.textAlign='center'; g.fillStyle='#f2b632'; g.font='700 48px Fredoka,sans-serif'; g.fillText(Math.ceil(-S.beat),W/2,H/2); }
+  const prog=Math.max(0,Math.min(1,S.beat/S.song.end)); g.fillStyle='#f2b632'; g.fillRect(0,H-3,W*prog,3);
+}
+
+/**
+ * Runs one animation frame for whichever screen is showing.
+ * @param {number} now Timestamp from requestAnimationFrame.
+ */
+function loop(now){
+  const dt=Math.min(.05,(now-S.last)/1000); S.last=now;
+  if(S.screen==='game'){
+    if(S.playing && (S.frame++%2===0)) listen();
+    update(dt); draw();
+  } else if(S.screen==='home'){
+    const {ctx,w,h}=prep($('homeCv')); drawRunner(ctx,w/2-14,h/2-6+Math.sin(now/300)*4,2.4,skinById(save.equipped),true);
+  }
+  if(S.reveal) preview($('rvCv'),S.reveal,false);
+  requestAnimationFrame(loop);
+}
+
+for(const [k,d] of Object.entries(DEMOS)){ const o=document.createElement('option'); o.value=k; o.textContent=d.title; $('song').append(o); }
+$('song').onchange=()=>{ const d=DEMOS[$('song').value]; if(d){ S.playing=false; loadSong(fromSeq(d.title,d.bpm,d.bar,d.seq)); } };
+$('tempo').oninput=e=>{ S.bpm=+e.target.value; $('tempoV').textContent=S.bpm; };
+$('tol').oninput=e=>{ $('tolV').textContent=e.target.value; }; $('tolV').textContent=$('tol').value;
+$('mWait').onclick=()=>{ S.mode='wait'; $('mWait').setAttribute('aria-pressed','true'); $('mKeep').setAttribute('aria-pressed','false'); };
+$('mKeep').onclick=()=>{ S.mode='keep'; $('mKeep').setAttribute('aria-pressed','true'); $('mWait').setAttribute('aria-pressed','false'); };
+$('start').onclick=start; $('hear').onclick=hear; $('micBtn').onclick=requestMic;
+$('goPlay').onclick=()=>show('game'); $('goShop').onclick=()=>{ show('shop'); tab('skins'); };
+$('shopBack').onclick=$('gameBack').onclick=()=>show('home');
+$('tabSkins').onclick=()=>tab('skins'); $('tabPacks').onclick=()=>tab('packs');
+$('rvOk').onclick=closeReveal;
+$('file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    let text;
+    if(/\.mxl$/i.test(f.name)){
+      if(!window.JSZip) throw new Error('Compressed .mxl needs an internet connection the first time. Try exporting uncompressed MusicXML.');
+      const zip=await JSZip.loadAsync(f); const name=Object.keys(zip.files).find(n=>/\.(xml|musicxml)$/i.test(n)&&!/^META-INF/.test(n));
+      text=await zip.file(name).async('string');
+    } else text=await f.text();
+    S.playing=false; loadSong(parseMusicXML(text,f.name.replace(/\.\w+$/,'')));
+    const o=document.createElement('option'); o.value='file'; o.textContent=S.song.title; $('song').append(o); $('song').value='file';
+  }catch(err){ showOverlay('That file did not load',err.message); }
+};
+document.addEventListener('keydown',e=>{ if(S.screen==='game' && e.key===' ' && e.target===document.body){ e.preventDefault(); S.playing?finish():start(); } });
+
+$('song').value='joy'; $('song').onchange();
+renderBank();
+requestAnimationFrame(t=>{S.last=t; S.runY=H; loop(t);});
+}
+</script>
+</body>
+</html>
